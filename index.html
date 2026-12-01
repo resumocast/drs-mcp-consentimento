@@ -24,6 +24,7 @@
   .erro { color:var(--vermelho); font-size:14px; min-height:20px; margin-top:10px; }
   .ok { color:var(--verde); }
   .oculto { display:none; }
+  details { margin-top:12px; font-size:14px; } summary { cursor:pointer; color:var(--petroleo); }
   small { color:#777; display:block; margin-top:14px; font-size:12px; }
 </style>
 </head>
@@ -35,17 +36,20 @@
   <section id="login" class="oculto">
     <label for="email">E-mail</label>
     <input id="email" type="email" autocomplete="email" inputmode="email" required>
-    <button class="primario" id="enviar">Receber acesso por e-mail</button>
+    <button class="primario" id="enviar">Receber link de acesso por e-mail</button>
   </section>
 
   <section id="codigo" class="oculto">
     <div class="caixa">
       Enviamos um e-mail para <strong id="email-enviado"></strong>.
-      Digite o código que veio no e-mail. Se o e-mail trouxer um link, abra-o <strong>neste mesmo navegador</strong>.
+      Abra o link do e-mail <strong>neste mesmo navegador</strong>. A autorização continua na aba que o link abrir; esta aba pode ser fechada depois.
     </div>
-    <label for="token">Código</label>
-    <input id="token" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10">
-    <button class="primario" id="confirmar">Confirmar código</button>
+    <details>
+      <summary>O e-mail trouxe um código numérico?</summary>
+      <label for="token">Código</label>
+      <input id="token" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10">
+      <button class="primario" id="confirmar">Confirmar código</button>
+    </details>
     <button class="secundario" id="trocar">Usar outro e-mail</button>
   </section>
 

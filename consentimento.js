@@ -1,6 +1,7 @@
 // Tela de consentimento OAuth do Supabase Auth para o conector MCP "Base central DRS" do Claude.
 // Valores públicos (URL do projeto e chave publicável) ficam em config.js. Nenhum segredo aqui.
-// Login sem senha: código ou link por e-mail. O cadastro é barrado no servidor por um hook
+// Login sem senha: link por e-mail (hoje os modelos de e-mail do Supabase trazem só o link;
+// o campo de código fica pronto, recolhido, para quando o modelo passar a enviar {{ .Token }}). O cadastro é barrado no servidor por um hook
 // que só aceita e-mails designados pela DRS.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } from "./config.js";
@@ -96,7 +97,6 @@ $("enviar").onclick = async () => {
     $("email-enviado").textContent = email;
     $("token").value = "";
     mostrar("codigo");
-    $("token").focus();
   } finally {
     $("enviar").disabled = false;
   }
