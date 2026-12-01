@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://*.supabase.co https://esm.sh; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
-<title>Autorizar acesso ao banco de casos DRS</title>
+<title>Autorizar acesso à Base central DRS</title>
 <style>
   :root { --petroleo:#104050; --escuro:#122A34; --dourado:#957B43; --vermelho:#E00000; --verde:#00B140; }
   * { box-sizing: border-box; }
@@ -24,37 +24,50 @@
   .erro { color:var(--vermelho); font-size:14px; min-height:20px; margin-top:10px; }
   .ok { color:var(--verde); }
   .oculto { display:none; }
+  details { margin-top:12px; font-size:14px; } summary { cursor:pointer; color:var(--petroleo); }
   small { color:#777; display:block; margin-top:14px; font-size:12px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Banco de casos RDCT · DRS</h1>
-  <p class="sub">Autorizacao de acesso pelo Claude. Somente usuarios designados pela DRS.</p>
+  <h1>Base central DRS</h1>
+  <p class="sub">Autorização de acesso pelo Claude. Somente usuários designados pela DRS.</p>
 
   <section id="login" class="oculto">
     <label for="email">E-mail</label>
-    <input id="email" type="email" autocomplete="username" required>
-    <label for="senha">Senha</label>
-    <input id="senha" type="password" autocomplete="current-password">
-    <button class="primario" id="entrar">Entrar</button>
-    <button class="secundario" id="link">Receber link de acesso por e-mail</button>
+    <input id="email" type="email" autocomplete="email" inputmode="email" required>
+    <button class="primario" id="enviar">Receber link de acesso por e-mail</button>
+  </section>
+
+  <section id="codigo" class="oculto">
+    <div class="caixa">
+      Enviamos um e-mail para <strong id="email-enviado"></strong>.
+      Abra o link do e-mail <strong>neste mesmo navegador</strong>. A autorização continua na aba que o link abrir; esta aba pode ser fechada depois.
+    </div>
+    <details>
+      <summary>O e-mail trouxe um código numérico?</summary>
+      <label for="token">Código</label>
+      <input id="token" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10">
+      <button class="primario" id="confirmar">Confirmar código</button>
+    </details>
+    <button class="secundario" id="trocar">Usar outro e-mail</button>
   </section>
 
   <section id="consentimento" class="oculto">
     <div class="caixa">
-      <div><strong id="cliente"></strong> quer acessar o banco de casos em seu nome.</div>
+      <div><strong id="cliente"></strong> quer acessar a Base central DRS em seu nome.</div>
       <div style="margin-top:6px">Conta: <strong id="usuario"></strong></div>
       <div style="margin-top:6px">Retorno para: <code id="retorno"></code></div>
     </div>
-    <p style="font-size:14px">O Claude podera <strong>consultar casos e registrar o trabalho</strong> (contatos, propostas, pagamentos)
-       dentro das regras do banco. Ele <strong>nao</strong> ve nome, CPF, placa, telefone ou endereco e <strong>nao</strong> apaga nada.</p>
+    <p style="font-size:14px">O Claude poderá <strong>consultar casos e registrar o trabalho</strong> (contatos, propostas, pagamentos)
+       dentro das regras da Base central. Ele <strong>não</strong> vê nome, CPF, placa, telefone ou endereço e <strong>não</strong> apaga nada.</p>
     <button class="primario" id="aprovar">Autorizar</button>
     <button class="perigo" id="negar">Negar</button>
   </section>
 
+  <div class="caixa oculto" id="aviso" role="status"></div>
   <div class="erro" id="erro" role="alert"></div>
-  <small>Problemas de acesso: fale com o gestor da DRS. Esta pagina nunca pede codigo de verificacao por telefone.</small>
+  <small>Problemas de acesso: fale com o gestor da DRS. Esta página nunca pede código de verificação por telefone.</small>
 </main>
 <script type="module" src="./consentimento.js"></script>
 </body>
