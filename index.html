@@ -53,6 +53,29 @@
     <button class="secundario" id="trocar">Usar outro e-mail</button>
   </section>
 
+  <section id="mfa" class="oculto">
+    <div id="mfa-cadastro" class="oculto">
+      <div class="caixa">
+        <strong>Segundo fator obrigatório.</strong> Na primeira vez, cadastre o aplicativo autenticador
+        (Google Authenticator, Microsoft Authenticator ou outro): abra o aplicativo, toque em adicionar conta e leia o QR abaixo.
+      </div>
+      <img id="mfa-qr" alt="QR para o aplicativo autenticador" width="200" height="200" style="display:block;margin:8px auto">
+      <details>
+        <summary>Não consegue ler o QR?</summary>
+        <p style="font-size:13px">Digite esta chave no aplicativo (tipo: baseada em tempo):</p>
+        <code id="mfa-chave" style="word-break:break-all"></code>
+      </details>
+    </div>
+    <div id="mfa-verificar" class="caixa oculto">
+      Abra o aplicativo autenticador e digite o código de 6 dígitos da <strong>Base central DRS</strong>.
+      O código é pedido a cada autorização.
+    </div>
+    <label for="mfa-codigo">Código do aplicativo</label>
+    <input id="mfa-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6">
+    <button class="primario" id="mfa-confirmar">Confirmar código</button>
+    <small>Trocou de celular ou perdeu o aplicativo? Fale com a TI para apagar o fator antigo e cadastrar de novo.</small>
+  </section>
+
   <section id="consentimento" class="oculto">
     <div class="caixa">
       <div><strong id="cliente"></strong> quer acessar a Base central DRS em seu nome.</div>

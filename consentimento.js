@@ -3,6 +3,10 @@
 // Login sem senha: link por e-mail (hoje os modelos de e-mail do Supabase trazem só o link;
 // o campo de código fica pronto, recolhido, para quando o modelo passar a enviar {{ .Token }}). O cadastro é barrado no servidor por um hook
 // que só aceita e-mails designados pela DRS.
+// Segundo fator obrigatório (TOTP, rodada 10, T3; docs/47 do repositório do banco): depois do login, a pessoa
+// cadastra o aplicativo autenticador (QR + código) ou digita o código, a CADA autorização, antes de a tela ler ou
+// aprovar o pedido. O banco só aceita o token do conector se a troca do código OAuth acontecer até 15 minutos depois
+// desse segundo fator (o token do servidor OAuth do Supabase sai sempre com aal1).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } from "./config.js";
 
@@ -12,7 +16,7 @@ const RETORNOS_PERMITIDOS = [
   "https://claude.com/api/mcp/auth_callback",
 ];
 
-const SECOES = ["login", "codigo", "consentimento"];
+const SECOES = ["login", "codigo", "mfa", "consentimento"];
 const $ = (id) => document.getElementById(id);
 const mostrar = (id) => { for (const s of SECOES) $(s).classList.toggle("oculto", s !== id); };
 const erro = (msg) => { $("erro").textContent = msg || ""; };
@@ -27,6 +31,12 @@ const authorizationId = params.get("authorization_id");
 
 // E-mail para o qual o acesso foi pedido (usado na confirmação do código).
 let emailPedido = "";
+
+// Segundo fator confirmado NESTA visita à tela (em memória: cada autorização pede o código de novo).
+let mfaConfirmadoEm = 0;
+let fatorId = null;
+const MFA_VALIDO_MS = 10 * 60 * 1000;   // margem: o banco aceita até 15 min entre o código e a troca pelo token
+const mfaValido = () => mfaConfirmadoEm > 0 && Date.now() - mfaConfirmadoEm < MFA_VALIDO_MS;
 
 const MSG_NAO_DESIGNADO = "Este e-mail não está designado pela DRS. Fale com o gestor da área.";
 const MSG_LIMITE = "Muitos pedidos de acesso. Aguarde alguns minutos e tente de novo.";
@@ -63,6 +73,7 @@ async function carregar() {
     return;
   }
   if (!temSessao) { aviso(); mostrar("login"); return; }
+  if (!mfaValido()) { await prepararMfa(); return; }   // antes de ler o pedido (que pode se autoaprovar)
 
   const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
   if (error) { erro("Não foi possível ler o pedido: " + error.message); mostrar("login"); return; }
@@ -81,6 +92,58 @@ async function carregar() {
   aviso();
   mostrar("consentimento");
 }
+
+async function prepararMfa() {
+  erro(); aviso();
+  $("mfa-codigo").value = "";
+  const { data, error } = await supabase.auth.mfa.listFactors();
+  if (error) { erro("Não foi possível ler o segundo fator: " + error.message); return; }
+  const verificado = (data.totp || []).find((f) => f.status === "verified");
+  if (verificado) {
+    fatorId = verificado.id;
+    $("mfa-cadastro").classList.add("oculto");
+    $("mfa-verificar").classList.remove("oculto");
+    mostrar("mfa");
+    $("mfa-codigo").focus();
+    return;
+  }
+  // Sem fator confirmado: tira cadastros que ficaram pela metade e começa um novo.
+  for (const f of data.all || []) {
+    if (f.factor_type === "totp" && f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+  }
+  const { data: novo, error: e2 } = await supabase.auth.mfa.enroll({
+    factorType: "totp", friendlyName: "Base central DRS", issuer: "Base central DRS",
+  });
+  if (e2) { erro("Não foi possível começar o cadastro do segundo fator: " + e2.message); return; }
+  fatorId = novo.id;
+  $("mfa-qr").src = novo.totp.qr_code;
+  $("mfa-chave").textContent = novo.totp.secret;
+  $("mfa-verificar").classList.add("oculto");
+  $("mfa-cadastro").classList.remove("oculto");
+  mostrar("mfa");
+}
+
+$("mfa-confirmar").onclick = async () => {
+  erro();
+  const code = $("mfa-codigo").value.replace(/\s+/g, "");
+  if (!/^[0-9]{6}$/.test(code)) { erro("Digite os 6 dígitos que aparecem no aplicativo autenticador."); return; }
+  if (!fatorId) { await prepararMfa(); return; }
+  $("mfa-confirmar").disabled = true;
+  try {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: fatorId, code });
+    if (error) {
+      erro(error.status === 429 || String(error.code || "").includes("rate_limit") ? MSG_LIMITE
+        : "Código errado ou vencido. Confira se o relógio do celular está certo e digite o código que aparece agora.");
+      return;
+    }
+    mfaConfirmadoEm = Date.now();
+    $("mfa-chave").textContent = "";
+    $("mfa-qr").removeAttribute("src");
+    await carregar();
+  } finally {
+    $("mfa-confirmar").disabled = false;
+  }
+};
 
 $("enviar").onclick = async () => {
   erro();
@@ -125,6 +188,14 @@ $("trocar").onclick = () => {
 };
 
 $("aprovar").onclick = async () => {
+  erro();
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (nivel?.currentLevel !== "aal2" || !mfaValido()) {
+    mfaConfirmadoEm = 0;
+    await prepararMfa();
+    erro("Digite de novo o código do aplicativo antes de autorizar.");
+    return;
+  }
   const { error } = await supabase.auth.oauth.approveAuthorization(authorizationId);
   if (error) erro("Falha ao autorizar: " + error.message);
 };
