@@ -38,7 +38,7 @@ let fatorId = null;
 const MFA_VALIDO_MS = 10 * 60 * 1000;   // margem: o banco aceita até 15 min entre o código e a troca pelo token
 const mfaValido = () => mfaConfirmadoEm > 0 && Date.now() - mfaConfirmadoEm < MFA_VALIDO_MS;
 
-const MSG_NAO_DESIGNADO = "Este e-mail não está designado pela DRS. Fale com o gestor da área.";
+const MSG_NAO_DESIGNADO = "Este e-mail não está designado pela DRS. Fale com a TI da DRS.";
 const MSG_LIMITE = "Muitos pedidos de acesso. Aguarde alguns minutos e tente de novo.";
 const MSG_CODIGO = "Código inválido ou vencido. Peça um novo.";
 
