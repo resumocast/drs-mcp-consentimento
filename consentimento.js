@@ -3,12 +3,16 @@
 // Login sem senha: link por e-mail (hoje os modelos de e-mail do Supabase trazem só o link;
 // o campo de código fica pronto, recolhido, para quando o modelo passar a enviar {{ .Token }}). O cadastro é barrado no servidor por um hook
 // que só aceita e-mails designados pela DRS.
-// Segundo fator obrigatório (TOTP, rodada 10, T3; docs/47 do repositório do banco): depois do login, a pessoa
+// Segundo fator obrigatório (TOTP, rodada 10, T3; docs/48 do repositório do banco): depois do login, a pessoa
 // cadastra o aplicativo autenticador (QR + código) ou digita o código, a CADA autorização, antes de a tela ler ou
 // aprovar o pedido. O banco só aceita o token do conector se a troca do código OAuth acontecer até 15 minutos depois
 // desse segundo fator (o token do servidor OAuth do Supabase sai sempre com aal1).
+// Só a homologação pode dispensar esse passo, com EXIGIR_SEGUNDO_FATOR = false em config.js. Sem o valor, a tela exige.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
-import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } from "./config.js";
+import * as config from "./config.js";
+
+const { SUPABASE_URL, SUPABASE_CHAVE_PUBLICAVEL } = config;
+const EXIGE_MFA = config.EXIGIR_SEGUNDO_FATOR !== false;
 
 // Só aprovamos clientes que devolvem para o Claude. Bloqueia cliente registrado por terceiros (phishing).
 const RETORNOS_PERMITIDOS = [
@@ -73,7 +77,7 @@ async function carregar() {
     return;
   }
   if (!temSessao) { aviso(); mostrar("login"); return; }
-  if (!mfaValido()) { await prepararMfa(); return; }   // antes de ler o pedido (que pode se autoaprovar)
+  if (EXIGE_MFA && !mfaValido()) { await prepararMfa(); return; }   // antes de ler o pedido (que pode se autoaprovar)
 
   const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
   if (error) { erro("Não foi possível ler o pedido: " + error.message); mostrar("login"); return; }
@@ -189,12 +193,14 @@ $("trocar").onclick = () => {
 
 $("aprovar").onclick = async () => {
   erro();
-  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (nivel?.currentLevel !== "aal2" || !mfaValido()) {
-    mfaConfirmadoEm = 0;
-    await prepararMfa();
-    erro("Digite de novo o código do aplicativo antes de autorizar.");
-    return;
+  if (EXIGE_MFA) {
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel?.currentLevel !== "aal2" || !mfaValido()) {
+      mfaConfirmadoEm = 0;
+      await prepararMfa();
+      erro("Digite de novo o código do aplicativo antes de autorizar.");
+      return;
+    }
   }
   const { error } = await supabase.auth.oauth.approveAuthorization(authorizationId);
   if (error) erro("Falha ao autorizar: " + error.message);
